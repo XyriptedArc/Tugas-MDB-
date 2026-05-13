@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Warehouse Shipment Admin Panel – MongoDB Atlas CRUD" />
+  <title>WMS Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="admin-wrap">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <!-- Brand -->
+    <div class="sb-brand">
+      <div class="sb-logo"><i class="fas fa-warehouse"></i></div>
+      <div class="sb-brand-text">
+        <span class="sb-name">WMS</span>
+        <span class="sb-tagline">Admin Panel</span>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="sb-nav">
+      <div class="sb-section-label">Main Menu</div>
+      <a class="sb-item active" id="nav-dashboard" onclick="switchPage('dashboard')">
+        <span class="sb-icon"><i class="fas fa-chart-pie"></i></span>
+        <span class="sb-label">Dashboard</span>
+        <span class="sb-indicator"></span>
+      </a>
+      <a class="sb-item" id="nav-shipments" onclick="switchPage('shipments')">
+        <span class="sb-icon"><i class="fas fa-boxes-stacked"></i></span>
+        <span class="sb-label">Shipments</span>
+        <span class="sb-count" id="sbCount">0</span>
+      </a>
+
+      <div class="sb-section-label" style="margin-top:1.5rem">System</div>
+      <a class="sb-item" onclick="exportCSV()">
+        <span class="sb-icon"><i class="fas fa-file-csv"></i></span>
+        <span class="sb-label">Export CSV</span>
+      </a>
+      <a class="sb-item" onclick="exportJSON()">
+        <span class="sb-icon"><i class="fas fa-file-code"></i></span>
+        <span class="sb-label">Export JSON</span>
+      </a>
+    </nav>
+
+    <!-- Sidebar Footer -->
+    <div class="sb-footer">
+      <div class="conn-pill" id="connStatus">
+        <span class="conn-dot" id="connDot"></span>
+        <span id="connLabel">Local Storage</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="admin-main">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="sb-toggle" id="sbToggle"><i class="fas fa-bars"></i></button>
+        <div class="breadcrumb" id="breadcrumb">
+          <span>WMS</span>
+          <i class="fas fa-chevron-right"></i>
+          <span class="bc-active" id="bcActive">Dashboard</span>
+        </div>
+      </div>
+      <div class="tb-right">
+        <span class="live-time" id="liveTime"></span>
+        <button class="icon-btn" onclick="document.getElementById('resetDataBtn') && resetToDefault()" title="Reset Data" id="resetDataBtn"><i class="fas fa-rotate-right"></i></button>
+      </div>
+    </header>
+
+    <!-- ===== PAGE: DASHBOARD ===== -->
+    <div class="page" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Overview of all warehouse shipment data</p>
+        </div>
+        <button class="btn-view-all" onclick="switchPage('shipments')">
+          <i class="fas fa-table-list"></i> View All Shipments
+        </button>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid">
+        <div class="stat-card card--blue">
+          <div class="stat-icon"><i class="fas fa-boxes-stacked"></i></div>
+          <div class="stat-body">
+            <div class="stat-val" id="sTotal">0</div>
+            <div class="stat-lbl">Total Shipments</div>
+          </div>
+          <div class="stat-arrow"><i class="fas fa-arrow-trend-up"></i></div>
+        </div>
+        <div class="stat-card card--green">
+          <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+          <div class="stat-body">
+            <div class="stat-val" id="sOnTime">0%</div>
+            <div class="stat-lbl">On-Time Delivery</div>
+          </div>
+          <div class="stat-arrow"><i class="fas fa-arrow-trend-up"></i></div>
+        </div>
+        <div class="stat-card card--purple">
+          <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+          <div class="stat-body">
+            <div class="stat-val" id="sAvgCost">$0</div>
+            <div class="stat-lbl">Avg. Product Cost</div>
+          </div>
+          <div class="stat-arrow neutral"><i class="fas fa-minus"></i></div>
+        </div>
+        <div class="stat-card card--orange">
+          <div class="stat-icon"><i class="fas fa-weight-hanging"></i></div>
+          <div class="stat-body">
+            <div class="stat-val" id="sAvgWeight">0g</div>
+            <div class="stat-lbl">Avg. Weight (gms)</div>
+          </div>
+          <div class="stat-arrow neutral"><i class="fas fa-minus"></i></div>
+        </div>
+      </div>
+
+      <!-- CHARTS -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-head">
+            <div><h3>Shipments by Block</h3><p>Distribution across warehouse zones</p></div>
+            <span class="chart-ico"><i class="fas fa-chart-bar"></i></span>
+          </div>
+          <canvas id="blockChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head">
+            <div><h3>Mode of Shipment</h3><p>Distribution by transport type</p></div>
+            <span class="chart-ico"><i class="fas fa-chart-pie"></i></span>
+          </div>
+          <canvas id="modeChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 3RD CHART: On-Time per Block -->
+      <div class="chart-card" style="margin-bottom:1.25rem">
+        <div class="chart-head">
+          <div><h3>On-Time Delivery per Block</h3><p>Percentage tepat waktu tiap warehouse block</p></div>
+          <span class="chart-ico"><i class="fas fa-circle-check"></i></span>
+        </div>
+        <canvas id="onTimeChart"></canvas>
+      </div>
+
+      <!-- QUICK TABLE (latest 5) -->
+      <div class="quick-card">
+        <div class="quick-head">
+          <h3><i class="fas fa-clock-rotate-left"></i> Recent Shipments</h3>
+          <button class="btn-link" onclick="switchPage('shipments')">View All <i class="fas fa-arrow-right"></i></button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Block</th><th>Mode</th><th>Cost ($)</th><th>Weight</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: SHIPMENTS ===== -->
+    <div class="page hidden" id="page-shipments">
+      <div class="page-header">
+        <div>
+          <h1>All Shipments</h1>
+          <p>Manage and update all warehouse shipment records</p>
+        </div>
+        <button class="btn-add" id="addBtn"><i class="fas fa-plus"></i> Add Shipment</button>
+        <div class="import-group">
+          <label class="btn-import" title="Import CSV">
+            <i class="fas fa-file-csv"></i> CSV
+            <input type="file" id="csvFileInput" accept=".csv" style="display:none" />
+          </label>
+          <label class="btn-import" title="Import JSON">
+            <i class="fas fa-file-code"></i> JSON
+            <input type="file" id="jsonFileInput" accept=".json" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <!-- TABLE CARD -->
+      <div class="table-section">
+        <div class="table-topbar">
+          <div class="table-title-group">
+            <h3><i class="fas fa-table-list"></i> Shipment Records</h3>
+            <span class="rec-badge" id="recCount">0 records</span>
+          </div>
+          <button class="btn-bulk-del" id="bulkDelBtn" style="display:none">
+            <i class="fas fa-trash"></i> Delete Selected (<span id="bulkCount">0</span>)
+          </button>
+        </div>
+
+        <!-- FILTERS -->
+        <div class="filters-bar">
+          <div class="search-box">
+            <i class="fas fa-magnifying-glass"></i>
+            <input type="text" id="searchInput" placeholder="Search ID, block, or mode…" />
+            <button id="clearSearch" style="display:none"><i class="fas fa-xmark"></i></button>
+          </div>
+          <select class="fsel" id="fBlock"><option value="">All Blocks</option><option value="A">Block A</option><option value="B">Block B</option><option value="C">Block C</option><option value="D">Block D</option><option value="F">Block F</option></select>
+          <select class="fsel" id="fMode"><option value="">All Modes</option><option value="Flight">Flight</option><option value="Ship">Ship</option><option value="Road">Road</option></select>
+          <select class="fsel" id="fStatus"><option value="">All Status</option><option value="1">On Time</option><option value="0">Late</option></select>
+          <div class="cost-range">
+            <input type="number" id="fMinCost" class="fsel" placeholder="Min $" style="width:80px" />
+            <span style="color:var(--txt2);font-size:.8rem">–</span>
+            <input type="number" id="fMaxCost" class="fsel" placeholder="Max $" style="width:80px" />
+          </div>
+          <button class="btn-reset" id="resetFilters"><i class="fas fa-rotate-left"></i> Reset</button>
+        </div>
+
+        <!-- TABLE -->
+        <div class="tbl-wrap">
+          <table id="dataTable">
+            <thead>
+              <tr>
+                <th style="width:40px"><input type="checkbox" id="selectAll" title="Select all"></th>
+                <th class="sort" data-col="id">ID <i class="fas fa-sort"></i></th>
+                <th class="sort" data-col="warehouseBlock">Block <i class="fas fa-sort"></i></th>
+                <th class="sort" data-col="modeOfShipment">Mode <i class="fas fa-sort"></i></th>
+                <th class="sort" data-col="costOfProduct">Cost ($) <i class="fas fa-sort"></i></th>
+                <th class="sort" data-col="weightGms">Weight (gms) <i class="fas fa-sort"></i></th>
+                <th class="sort" data-col="reachedOnTime">Status <i class="fas fa-sort"></i></th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tBody"></tbody>
+          </table>
+          <div class="empty-state" id="emptyState">
+            <i class="fas fa-inbox"></i>
+            <h4>No records found</h4>
+            <p>Adjust your search or filters</p>
+            <button class="btn-secondary" id="emptyReset">Clear Filters</button>
+          </div>
+        </div>
+
+        <!-- PAGINATION -->
+        <div class="pagination" id="paginationBar">
+          <span id="pageInfo">Showing 0–0 of 0</span>
+          <div id="pageControls"></div>
+          <span id="pageXofY" style="font-size:.8rem;color:var(--txt2)"></span>
+          <div class="per-page">
+            <label>Show</label>
+            <select id="perPage"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select>
+            <label>per page</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end admin-main -->
+</div><!-- end admin-wrap -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i> <span id="toastMsg"></span></div>
+
+<!-- FORM MODAL -->
+<div class="overlay" id="formOverlay">
+  <div class="modal">
+    <div class="modal-hd">
+      <div class="modal-ico" id="mIco"><i class="fas fa-plus"></i></div>
+      <h3 id="mTitle">Add Shipment</h3>
+      <button class="close-btn" id="closeForm"><i class="fas fa-xmark"></i></button>
+    </div>
+    <form id="shipForm" novalidate>
+      <div class="form-grid">
+        <div class="fg">
+          <label for="fBlock2"><i class="fas fa-warehouse"></i> Warehouse Block <span>*</span></label>
+          <select id="fBlock2" required><option value="">Select Block</option><option value="A">Block A</option><option value="B">Block B</option><option value="C">Block C</option><option value="D">Block D</option><option value="F">Block F</option></select>
+          <span class="err" id="errBlock"></span>
+        </div>
+        <div class="fg">
+          <label for="fMode2"><i class="fas fa-truck"></i> Mode of Shipment <span>*</span></label>
+          <select id="fMode2" required><option value="">Select Mode</option><option value="Flight">Flight</option><option value="Ship">Ship</option><option value="Road">Road</option></select>
+          <span class="err" id="errMode"></span>
+        </div>
+        <div class="fg">
+          <label for="fCost"><i class="fas fa-dollar-sign"></i> Cost of Product <span>*</span></label>
+          <input type="number" id="fCost" min="1" placeholder="e.g. 250" required />
+          <span class="err" id="errCost"></span>
+        </div>
+        <div class="fg">
+          <label for="fWeight"><i class="fas fa-weight-hanging"></i> Weight (gms) <span>*</span></label>
+          <input type="number" id="fWeight" min="1" placeholder="e.g. 2500" required />
+          <span class="err" id="errWeight"></span>
+        </div>
+        <div class="fg fg-full">
+          <label><i class="fas fa-circle-dot"></i> Delivery Status <span>*</span></label>
+          <div class="radio-group">
+            <label class="radio-opt"><input type="radio" name="status" value="1" id="fStatus2" /> On Time</label>
+            <label class="radio-opt"><input type="radio" name="status" value="0" /> Late</label>
+          </div>
+          <span class="err" id="errStatus"></span>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn-secondary" id="cancelForm">Cancel</button>
+        <button type="submit" class="btn-submit"><i class="fas fa-floppy-disk"></i> <span id="submitLabel">Save Shipment</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="overlay" id="delOverlay">
+  <div class="modal modal--sm">
+    <div class="modal-hd">
+      <div class="modal-ico modal-ico--red"><i class="fas fa-trash"></i></div>
+      <h3>Delete Shipment</h3>
+      <button class="close-btn" id="closeDelete"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="del-body">
+      <p>Are you sure you want to delete <strong id="delTarget">this record</strong>?</p>
+      <p class="del-warn">This action cannot be undone.</p>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-secondary" id="cancelDelete">Cancel</button>
+      <button class="btn-danger" id="confirmDelete"><i class="fas fa-trash"></i> Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal modal--settings">
+    <div class="modal-hd">
+      <div class="modal-ico"><i class="fas fa-gear"></i></div>
+      <h3>MongoDB Atlas Configuration</h3>
+      <button class="close-btn" id="closeSettings"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="settings-body">
+      <div class="mode-toggle-card">
+        <div class="mode-toggle-info">
+          <div class="mode-icon" id="modeIcon"><i class="fas fa-hard-drive"></i></div>
+          <div>
+            <div class="mode-label" id="modeLabel">Local Storage Mode</div>
+            <div class="mode-desc" id="modeDesc">Data disimpan di browser (localStorage)</div>
+          </div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="atlasToggle" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        </label>
+      </div>
+      <div class="atlas-fields" id="atlasFields">
+        <div class="cfg-section-title"><i class="fas fa-leaf"></i> MongoDB Atlas Data API</div>
+        <div class="cfg-group">
+          <label for="cfgAppId"><i class="fas fa-fingerprint"></i> App ID <span class="req">*</span></label>
+          <div class="cfg-input-wrap"><input type="text" id="cfgAppId" placeholder="e.g. data-abcde" /></div>
+          <span class="cfg-hint">Atlas App Services → App ID</span>
+        </div>
+        <div class="cfg-group">
+          <label for="cfgApiKey"><i class="fas fa-key"></i> API Key <span class="req">*</span></label>
+          <div class="cfg-input-wrap">
+            <input type="password" id="cfgApiKey" placeholder="Paste your API Key here…" />
+            <button class="eye-btn" id="toggleApiKey"><i class="fas fa-eye"></i></button>
+          </div>
+          <span class="cfg-hint">Atlas → Access Manager → API Keys</span>
+        </div>
+        <div class="cfg-row">
+          <div class="cfg-group">
+            <label for="cfgDatabase"><i class="fas fa-database"></i> Database <span class="req">*</span></label>
+            <input type="text" id="cfgDatabase" placeholder="e.g. warehouse_db" />
+          </div>
+          <div class="cfg-group">
+            <label for="cfgCollection"><i class="fas fa-table"></i> Collection <span class="req">*</span></label>
+            <input type="text" id="cfgCollection" placeholder="e.g. shipments" />
+          </div>
+        </div>
+        <div class="cfg-group">
+          <label for="cfgCluster"><i class="fas fa-server"></i> Data Source (Cluster)</label>
+          <input type="text" id="cfgCluster" placeholder="Cluster0" />
+          <span class="cfg-hint">Default: Cluster0</span>
+        </div>
+        <button class="btn-test" id="testConnBtn"><i class="fas fa-plug" id="testIco"></i> <span id="testLabel">Test Connection</span></button>
+        <div class="test-result" id="testResult"></div>
+      </div>
+      <div class="endpoint-preview">
+        <div class="ep-title"><i class="fas fa-code"></i> API Endpoint Preview</div>
+        <code id="epUrl">https://data.mongodb-api.com/app/<span class="ep-ph">YOUR_APP_ID</span>/endpoint/data/v1/action/find</code>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-secondary" id="cancelSettings">Cancel</button>
+      <button class="btn-submit" id="saveSettings"><i class="fas fa-floppy-disk"></i> Save Configuration</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal modal--sm">
+    <div class="modal-hd">
+      <div class="modal-ico" style="background:#f0fdf4;color:#059669"><i class="fas fa-eye"></i></div>
+      <h3 id="detailTitle">Shipment Detail</h3>
+      <button class="close-btn" id="closeDetail"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+    <div class="modal-ft">
+      <button class="btn-secondary" id="cancelDetail">Close</button>
+      <button class="btn-submit" id="detailEditBtn"><i class="fas fa-pen"></i> Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK DELETE CONFIRM -->
+<div class="overlay" id="bulkDelOverlay">
+  <div class="modal modal--sm">
+    <div class="modal-hd">
+      <div class="modal-ico modal-ico--red"><i class="fas fa-trash"></i></div>
+      <h3>Bulk Delete</h3>
+      <button class="close-btn" id="closeBulkDel"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="del-body">
+      <p>Hapus <strong id="bulkDelCount">0</strong> shipment yang dipilih?</p>
+      <p class="del-warn">Tindakan ini tidak bisa dibatalkan.</p>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-secondary" id="cancelBulkDel">Cancel</button>
+      <button class="btn-danger" id="confirmBulkDel"><i class="fas fa-trash"></i> Delete All</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
